@@ -17,7 +17,7 @@ python estrutura.py
 
 La versión en la nube usa el mismo patrón de productores y consumidores. La AWS CLI envía eventos de piezas a Amazon SQS, una función de AWS Lambda escrita en Python los valida y Amazon CloudWatch registra los resultados. La infraestructura está definida con AWS SAM. El laboratorio también muestra qué sucede cuando un mensaje falla repetidamente en la validación.
 
-[Guía de arquitectura, despliegue y pruebas del laboratorio (en portugués)](aws-lab/README.md)
+[Guía de arquitectura, despliegue y pruebas del laboratorio](aws-lab/README.es.md)
 
 ## Resultados de las pruebas en AWS
 

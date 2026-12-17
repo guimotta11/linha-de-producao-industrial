@@ -17,7 +17,7 @@ python estrutura.py
 
 A versão em nuvem usa o mesmo fluxo de produção e consumo. A AWS CLI envia eventos de peças para o Amazon SQS, uma função AWS Lambda em Python consome os eventos e o Amazon CloudWatch registra o resultado. O laboratório também mostra o que acontece quando uma mensagem falha várias vezes.
 
-[Arquitetura, implantação e testes do laboratório](aws-lab/README.md)
+[Arquitetura, implantação e testes do laboratório](aws-lab/README.pt-BR.md)
 
 ## Resultados dos testes na AWS
 
