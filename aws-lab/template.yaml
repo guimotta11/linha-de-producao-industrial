@@ -1,0 +1,82 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Laboratorio de processamento de pecas com SQS, Lambda e CloudWatch Logs.
+
+Resources:
+  FailedPartsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 345600
+
+  PartsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 60
+      MessageRetentionPeriod: 86400
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FailedPartsQueue.Arn
+        maxReceiveCount: 5
+
+  ProcessorLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/laboratorios/${AWS::StackName}/processador'
+      RetentionInDays: 7
+
+  ProcessorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ProcessarPecas
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource: !GetAtt PartsQueue.Arn
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !GetAtt ProcessorLogs.Arn
+
+  Processor:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: processador.lambda_handler
+      Runtime: python3.12
+      Timeout: 10
+      Role: !GetAtt ProcessorRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref ProcessorLogs
+      Events:
+        Pecas:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt PartsQueue.Arn
+            BatchSize: 5
+            ScalingConfig:
+              MaximumConcurrency: 2
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+
+Outputs:
+  QueueUrl:
+    Value: !Ref PartsQueue
+  FailedQueueUrl:
+    Value: !Ref FailedPartsQueue
+  LogGroupName:
+    Value: !Ref ProcessorLogs
