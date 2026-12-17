@@ -1,27 +1,31 @@
-# Linha de produção industrial
+**English** · [Português](README.pt-BR.md) · [Español](README.es.md)
 
-Simulação de uma linha de produção com produtores e consumidores. Na versão local, threads Python colocam e retiram peças de uma fila com capacidade limitada. O gráfico mostra como a ocupação da fila muda durante a execução.
+# Industrial Production Line
 
-## Simulação local
+A producer–consumer simulation of an industrial production line. Locally, Python threads add and remove parts from a bounded queue, and a chart shows how queue occupancy changes over time.
 
-Com Python instalado, execute na raiz do repositório.
+## Run the simulation locally
+
+With Python installed, run these commands from the repository root.
 
 ```sh
 python -m pip install matplotlib
 python estrutura.py
 ```
 
-## Laboratório na AWS
+## AWS lab
 
-A versão em nuvem usa o mesmo fluxo de produção e consumo. A AWS CLI envia eventos de peças para o Amazon SQS, uma função AWS Lambda em Python consome os eventos e o Amazon CloudWatch registra o resultado. O laboratório também mostra o que acontece quando uma mensagem falha várias vezes.
+The cloud version uses the same producer–consumer pattern. The AWS CLI sends part events to Amazon SQS, an AWS Lambda function written in Python validates them, and Amazon CloudWatch records the results. The infrastructure is defined with AWS SAM. The lab also shows what happens when a message repeatedly fails validation.
 
-[Arquitetura, implantação e testes do laboratório](aws-lab/README.md)
+[Lab architecture, deployment, and testing guide (Portuguese)](aws-lab/README.md)
 
-## Resultados dos testes na AWS
+<a name="resultados-dos-testes-na-aws"></a>
 
-Em 17 de dezembro de 2026, o template passou no `sam validate --lint` e a stack de teste foi implantada com sucesso em `us-east-2`.
+## AWS test results
 
-- **Peça válida `peca-001`** — o CloudWatch registrou `peca_processada` na etapa `inspecao`.
-- **Peça inválida `peca-002`** — o CloudWatch registrou cinco falhas de validação. A mensagem chegou à fila de falhas do SQS com o mesmo ID retornado no envio, cerca de cinco minutos e meio depois.
+On December 17, 2026, the template passed `sam validate --lint`, and the test stack was successfully deployed to `us-east-2`.
 
-A stack e o bucket de implantação foram removidos após o teste. [PR #1 com os resultados da validação](https://github.com/guimotta11/linha-de-producao-industrial/pull/1)
+- **Valid part `peca-001`** — CloudWatch logged `peca_processada` at the `inspecao` stage.
+- **Invalid part `peca-002`** — CloudWatch logged five validation failures. The message reached the SQS dead-letter queue with the same ID returned when it was sent, about five and a half minutes later.
+
+The stack and deployment bucket were removed after testing. [Validation results in PR #1](https://github.com/guimotta11/linha-de-producao-industrial/pull/1)
