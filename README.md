@@ -2,6 +2,8 @@
 
 # Industrial Production Line
 
+[![AWS lab validation](https://github.com/guimotta11/linha-de-producao-industrial/actions/workflows/aws-lab.yml/badge.svg?event=pull_request)](https://github.com/guimotta11/linha-de-producao-industrial/actions/workflows/aws-lab.yml)
+
 A producer–consumer simulation of an industrial production line. Locally, Python threads add and remove parts from a bounded queue, and a chart shows how queue occupancy changes over time.
 
 ## Run the simulation locally

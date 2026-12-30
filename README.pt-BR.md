@@ -2,6 +2,8 @@
 
 # Linha de produção industrial
 
+[![Validação do laboratório AWS](https://github.com/guimotta11/linha-de-producao-industrial/actions/workflows/aws-lab.yml/badge.svg?event=pull_request)](https://github.com/guimotta11/linha-de-producao-industrial/actions/workflows/aws-lab.yml)
+
 Simulação de uma linha de produção com produtores e consumidores. Na versão local, threads Python colocam e retiram peças de uma fila com capacidade limitada. O gráfico mostra como a ocupação da fila muda durante a execução.
 
 ## Simulação local
