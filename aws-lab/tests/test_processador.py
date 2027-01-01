@@ -35,6 +35,16 @@ class TestProcessador(unittest.TestCase):
             "etapa": "inspecao",
         })
 
+    def test_peca_corrigida_preserva_id_e_e_processada(self):
+        original = json.loads((EXEMPLOS / "peca-invalida.json").read_text())
+        body = (EXEMPLOS / "peca-corrigida.json").read_text()
+        resultado, logs = self.executar([{"messageId": "corrigida", "body": body}])
+
+        self.assertEqual(resultado, {"batchItemFailures": []})
+        self.assertEqual(logs[0]["status"], "peca_processada")
+        self.assertEqual(logs[0]["peca_id"], original["peca_id"])
+        self.assertEqual(logs[0]["etapa"], "inspecao")
+
     def test_corpos_invalidos_nao_interrompem_o_lote(self):
         for body in ("{nao-json", "[]", '{"etapa":"montagem"}', '{"peca_id":"p-1","etapa":[]}'):
             with self.subTest(body=body):
