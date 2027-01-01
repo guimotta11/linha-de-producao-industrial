@@ -10,6 +10,7 @@ flowchart LR
     SQS --> Lambda["Validación del evento en Lambda"]
     Lambda --> CW["CloudWatch Logs"]
     SQS --> DLQ["Cola de mensajes fallidos en SQS"]
+    DLQ --> Alarm["Alarma de CloudWatch"]
 ```
 
 La función informa de los errores de cada mensaje. Así, Lambda puede confirmar los elementos válidos del lote y reintentar solo los que fallaron. Tras cinco recepciones sin éxito, SQS envía el mensaje a la cola de mensajes fallidos. Una cola estándar puede entregar mensajes duplicados. Como el laboratorio solo escribe registros, una entrega duplicada puede generar una línea adicional. Una versión que almacene resultados debe usar una clave de idempotencia por evento. [Uso de Lambda con Amazon SQS](https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html)
@@ -40,6 +41,12 @@ aws cloudformation describe-stacks --stack-name linha-producao-lab --region us-e
 
 ## Probar el flujo de mensajes
 
+Usa un laboratorio dedicado con las colas vacías. Sustituye `ALARM_NAME` por el valor de `FailedQueueAlarmName` devuelto por la pila. Confirma que la alarma esté en `OK` antes de enviar los ejemplos. Una alarma nueva puede empezar en `INSUFFICIENT_DATA`.
+
+```sh
+aws cloudwatch describe-alarms --region us-east-1 --alarm-names "ALARM_NAME" --query "MetricAlarms[0].StateValue" --output text
+```
+
 Sustituye `QUEUE_URL`, `FAILED_QUEUE_URL` y `LOG_GROUP_NAME` por los valores de `QueueUrl`, `FailedQueueUrl` y `LogGroupName` devueltos por la pila. Ejecuta los comandos desde `aws-lab`.
 
 ```sh
@@ -50,13 +57,38 @@ aws logs tail "LOG_GROUP_NAME" --region us-east-1 --since 10m
 
 Busca `peca_processada` en los registros del primer mensaje y `falha_validacao` en los del segundo. Compara el `message_id` del registro con el `MessageId` devuelto por el comando de envío. Si los registros aún no aparecen, espera a que se vuelva a consultar la cola y repite el comando de lectura de registros.
 
-Espera unos minutos a que se realicen los reintentos del mensaje inválido. Luego consulta la cola de mensajes fallidos y revisa el cuerpo del mensaje.
+## Supervisar la cola de mensajes fallidos y recuperar una pieza
+
+Tras cinco recepciones sin éxito, SQS mueve el mensaje inválido a la cola de mensajes fallidos (DLQ). CloudWatch evalúa el máximo de `ApproximateNumberOfMessagesVisible` de esa cola cada 60 segundos. Un valor de al menos 1 activa el estado `ALARM`. La ausencia de datos no cuenta como incumplimiento. Consulta el historial y espera a que aparezca `ALARM` antes de recibir el mensaje. Las métricas pueden tardar varios minutos en aparecer. [Alarma de la DLQ en CloudWatch](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/dead-letter-queues-alarms-cloudwatch.html)
 
 ```sh
-aws sqs receive-message --region us-east-1 --queue-url "FAILED_QUEUE_URL" --wait-time-seconds 10
+aws cloudwatch describe-alarm-history --region us-east-1 --alarm-name "ALARM_NAME" --history-item-type StateUpdate --query "AlarmHistoryItems[].[Timestamp,HistorySummary]" --output table
+aws cloudwatch describe-alarms --region us-east-1 --alarm-names "ALARM_NAME" --query "MetricAlarms[0].StateValue" --output text
 ```
 
-La métrica `ApproximateNumberOfMessagesVisible` de Amazon SQS en CloudWatch también muestra si se han acumulado mensajes en la cola de mensajes fallidos. [Métricas de Amazon SQS](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-available-cloudwatch-metrics.html)
+Al recibir el mensaje, este queda invisible durante cinco minutos. Esto por sí solo puede devolver la alarma a `OK`. Confirma que `MessageId` coincida con el envío original y que el cuerpo sea el del ejemplo inválido. Guarda el `ReceiptHandle` actual como `RECEIPT_HANDLE`. Usa el ID original en lugar de `ORIGINAL_ID` para localizar el error de validación.
+
+```sh
+aws sqs receive-message --region us-east-1 --queue-url "FAILED_QUEUE_URL" --wait-time-seconds 10 --visibility-timeout 300 --max-number-of-messages 1
+aws logs filter-log-events --region us-east-1 --log-group-name "LOG_GROUP_NAME" --filter-pattern '"ORIGINAL_ID"' --query "events[].message"
+```
+
+La etapa `desconhecida` es inválida. El ejemplo corregido conserva `peca-002` y usa `inspecao`. Envíalo una sola vez a la cola principal. Sustituye `CORRECTED_ID` por el **nuevo** `MessageId` y confirma en los registros el evento `peca_processada` de `peca-002` en la etapa `inspecao`. Si el registro tarda en aparecer, repite solo la consulta.
+
+```sh
+aws sqs send-message --region us-east-1 --queue-url "QUEUE_URL" --message-body file://examples/peca-corrigida.json
+aws logs filter-log-events --region us-east-1 --log-group-name "LOG_GROUP_NAME" --filter-pattern '"CORRECTED_ID"' --query "events[].message"
+```
+
+Solo después de confirmar el éxito, elimina el mensaje original de la DLQ con el identificador de recepción actual. Si el plazo de visibilidad ha caducado, vuelve a recibir el mensaje y verifica el ID antes de usar el nuevo identificador. Si tienes dudas sobre el procesamiento, conserva el original e investiga antes de reenviar.
+
+```sh
+aws sqs delete-message --region us-east-1 --queue-url "FAILED_QUEUE_URL" --receipt-handle "RECEIPT_HANDLE"
+aws sqs get-queue-attributes --region us-east-1 --queue-url "FAILED_QUEUE_URL" --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+aws cloudwatch describe-alarms --region us-east-1 --alarm-names "ALARM_NAME" --query "MetricAlarms[0].StateValue" --output text
+```
+
+Comprueba que ambos contadores de la DLQ estén a cero y que la alarma vuelva a `OK`. Una cola estándar puede entregar duplicados. Si falla el procesador, corrígelo antes de considerar el redrive. El redrive de SQS no permite modificar un cuerpo inválido. [Redrive de SQS](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-dead-letter-queue-redrive.html)
 
 ## Eliminar los recursos
 

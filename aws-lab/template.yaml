@@ -9,6 +9,22 @@ Resources:
       SqsManagedSseEnabled: true
       MessageRetentionPeriod: 345600
 
+  FailedPartsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: At least one part message is visible in the dead-letter queue.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt FailedPartsQueue.QueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
   PartsQueue:
     Type: AWS::SQS::Queue
     Properties:
@@ -78,5 +94,7 @@ Outputs:
     Value: !Ref PartsQueue
   FailedQueueUrl:
     Value: !Ref FailedPartsQueue
+  FailedQueueAlarmName:
+    Value: !Ref FailedPartsAlarm
   LogGroupName:
     Value: !Ref ProcessorLogs
