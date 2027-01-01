@@ -31,3 +31,13 @@ On December 17, 2026, the template passed `sam validate --lint`, and the test st
 - **Invalid part `peca-002`** — CloudWatch logged five validation failures. The message reached the SQS dead-letter queue with the same ID returned when it was sent, about five and a half minutes later.
 
 The stack and deployment bucket were removed after testing. [Validation results in PR #1](https://github.com/guimotta11/linha-de-producao-industrial/pull/1)
+
+### CloudWatch alarm and message recovery
+
+On January 1, 2027, I tested the recovery flow in `us-east-2` using the AWS service APIs. The alarm checks the maximum number of visible messages in the SQS dead-letter queue (DLQ) every 60 seconds. One visible message is enough to trigger it.
+
+- **Detection.** After five failed validations, the message for `peca-002` reached the DLQ with its original message ID. I first observed it there at 17:31:09 UTC. CloudWatch entered `ALARM` at 17:34:05 UTC, **2 minutes 56 seconds** later.
+- **Recovery.** I changed the stage from `desconhecida` to `inspecao` and sent a new message for the same part. I confirmed `peca_processada` in CloudWatch Logs using the new message ID before deleting the original from the DLQ.
+- **Verification.** At 17:37:05 UTC, the alarm returned to `OK`. The DLQ had **zero visible messages and zero messages in flight**.
+
+In a separate deployment, CloudFormation created all seven resources and returned four outputs. Lambda processed `peca-001`, both queues were empty and the alarm stayed in `OK`. I removed the temporary resources and the deployment bucket. [Test results in PR #3](https://github.com/guimotta11/linha-de-producao-industrial/pull/3)
